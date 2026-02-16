@@ -24,9 +24,8 @@ void ObjLoader::draw() const {
     glBindTexture(GL_TEXTURE_2D, this->texture);
 
     for (const auto& face : faces) {
-        glBegin(GL_POLYGON); // ou GL_TRIANGLES se necessário
+        glBegin(GL_POLYGON);
         glColor3f(1.0f, 1.0f, 1.0f);
-        glScalef(4.0f, 4.0f, 4.0f);
 
         for (const auto& vertexIndex : face) {
             // Aplica a normal, se disponível

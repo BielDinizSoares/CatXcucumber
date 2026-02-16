@@ -1,0 +1,12 @@
+#ifndef TRABALHO_COMP_GRAFICA_CAMERA_H
+#define TRABALHO_COMP_GRAFICA_CAMERA_H
+
+class Camera {
+
+public:
+
+
+
+};
+
+#endif //TRABALHO_COMP_GRAFICA_CAMERA_H

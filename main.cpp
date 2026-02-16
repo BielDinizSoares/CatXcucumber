@@ -2,42 +2,64 @@
 #include <GL/glu.h>
 #include <iostream>
 #include "ObjLoader.h"
+#include "GameObject.h"
+#include <cmath>
 
-ObjLoader obj1;
-ObjLoader obj2;
+GameObject* gato = nullptr;
+GameObject* pepino = nullptr;
 
-float gatoX = -6.0f;
-float gatoY = 0.0f;
-float gatoZ = 0.0f;
-float pepinoZ = 0.0f;
+float cameraX = 30.0f;
+float cameraY = 20.0f;
+float cameraZ = 30.0f;
+float lookAtX = 0.0f;
+float lookAtY = 5.0f;
+float lookAtZ = 0.0f;
 
-float anguloX = 0.0f;
-
-
+void desenharChao() {
+    glPushMatrix();
+    glColor3f(0.5f, 0.5f, 0.5f);
+    glBegin(GL_LINES);
+    for(float i = -100; i <= 100; i += 5) {
+        glVertex3f(i, 0, -100);
+        glVertex3f(i, 0, 100);
+        glVertex3f(-100, 0, i);
+        glVertex3f(100, 0, i);
+    }
+    glEnd();
+    glPopMatrix();
+    glColor3f(1.0f, 1.0f, 1.0f);
+}
 
 void teclado(int key, int x, int y) {
-    float step = 0.5f;
+    float step = 2.0f;
+    float giro = 5.0f;
 
     switch (key) {
-        case GLUT_KEY_UP:
-            gatoY += step;
-            break;
-        case GLUT_KEY_DOWN:
-            gatoY -= step;
-            break;
         case GLUT_KEY_LEFT:
-            gatoX -= step;
+            gato->rotation += giro;
             break;
         case GLUT_KEY_RIGHT:
-            gatoX += step;
+            gato->rotation -= giro;
+            break;
+        case GLUT_KEY_UP:
+            gato->mover(step);
+            break;
+        case GLUT_KEY_DOWN:
+            gato->mover(-step);
             break;
     }
 
-    glutPostRedisplay();
 
+    lookAtX = gato->x;
+    lookAtY = gato->y + 5.0f;
+    lookAtZ = gato->z;
+
+    glutPostRedisplay();
 }
 
+void mouse(int key, int x, int y) {
 
+}
 
 void display() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -45,38 +67,27 @@ void display() {
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
 
+
     gluLookAt(
-        gatoX, gatoY + 5.0f, gatoZ + 25.0f,
-        gatoX, gatoY, gatoZ,
+        cameraX, cameraY, cameraZ,
+        lookAtX, lookAtY, lookAtZ,
         0.0f, 1.0f, 0.0f
     );
 
+    desenharChao();
 
     glPushMatrix();
-    glColor3f(0.5f, 0.5f, 0.5f);
+    glTranslatef(gato->x, 1.0f, gato->z);
+    float rad = gato->rotation * (3.14159f / 180.0f);
+    glColor3f(1.0f, 0.0f, 0.0f);
     glBegin(GL_LINES);
-    for(float i = -50; i <= 50; i += 2) {
-        glVertex3f(i, -1.0f, -50); glVertex3f(i, -1.0f, 50);
-        glVertex3f(-50, -1.0f, i); glVertex3f(50, -1.0f, i);
-    }
+    glVertex3f(0, 0, 0);
+    glVertex3f(5.0f * cos(rad), 0, 5.0f * sin(rad));
     glEnd();
     glPopMatrix();
 
-    //Gato
-    glPushMatrix();
-    glTranslatef(gatoX, gatoY, gatoZ);
-    glScalef(0.03f, 0.03f, 0.03f);
-    obj1.draw();
-    glPopMatrix();
-
-
-    //pepino
-    glPushMatrix();
-    glTranslatef(0.0f, 0.0f, pepinoZ);
-    glScalef(30.0f, 30.0f, 30.0f);
-    obj2.draw();
-    glPopMatrix();
-
+    gato->draw();
+    pepino->draw();
 
     glutSwapBuffers();
 }
@@ -96,23 +107,25 @@ void reshape(int w, int h) {
 void init() {
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+    gato = new GameObject("/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/OBJS/cat.obj", 0.0f, 0.0f, 0.0f, 0.03f);
+    pepino = new GameObject("/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/OBJS/Pickle.obj", 10.0f, 0.0f, 10.0f, 20.0f);
 
-    if (!obj1.load("/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/OBJS/cat.obj") || !obj2.load("/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/OBJS/Pickle.obj")) {
-        std::cout << "Erro ao carregar Objs\n";
-    }
+    // Inicializa o ponto para onde a câmera olha
+    lookAtX = gato->x;
+    lookAtY = gato->y + 5.0f;
+    lookAtZ = gato->z;
 }
 
 int main(int argc, char** argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(800, 600);
-    glutCreateWindow("Gato e Pepino");
+    glutCreateWindow("Gato e Pepino - Câmera Fixa");
 
     init();
 
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);
-
     glutSpecialFunc(teclado);
 
     glutMainLoop();

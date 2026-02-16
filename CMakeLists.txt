@@ -9,6 +9,9 @@ find_package(GLUT REQUIRED)
 add_executable(Trabalho_comp_grafica main.cpp
         ObjLoader.h
         ObjLoader.cpp
+        Camera.h
+        GameObject.cpp
+        GameObject.h
 )
 
 
