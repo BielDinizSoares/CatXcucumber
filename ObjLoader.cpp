@@ -1,90 +1,146 @@
 #include "ObjLoader.h"
+#include <fstream>
+#include <iostream>
 
-// Método para carregar o arquivo OBJ
-bool ObjLoader::load(const std::string& filename) {
-    std::ifstream file(filename);
-    if (!file.is_open()) {
-        std::cerr << "Erro ao abrir o arquivo: " << filename << std::endl;
+ObjLoader::ObjLoader() {}
+
+bool ObjLoader::carregar(const char* caminho) {
+    std::ifstream arquivo(caminho);
+    if (!arquivo) {
+        std::cout << "Erro ao ler o arquivo: " << caminho << std::endl;
         return false;
     }
-
-    std::string line;
-    while (std::getline(file, line)) {
-        processLine(line);
+    char lido;
+    arquivo.get(lido);
+    while (arquivo) {
+        if (lido == 'v') {
+            arquivo.get(lido);
+            float aux;
+            GLfloat aux1;
+            std::vector<GLfloat> vauxf;
+            if (lido == 'n') {
+                for (int i = 0; i < 3; ++i) {
+                    arquivo >> aux;
+                    vauxf.push_back(aux);
+                }
+                normais.push_back(vauxf);
+            } else if (lido == 't') {
+                for (int i = 0; i < 2; ++i) {
+                    arquivo >> aux;
+                    vauxf.push_back(aux);
+                }
+                texturas.push_back(vauxf);
+            } else if (lido == ' ') {
+                for (int i = 0; i < 3; ++i) {
+                    arquivo >> aux;
+                    vauxf.push_back(aux);
+                }
+                vertices.push_back(vauxf);
+            }
+        } else if (lido == 'f') {
+            std::vector<std::vector<GLint>> face;
+            arquivo.get(lido);
+            if (lido == ' ') {
+                std::string t;
+                std::getline(arquivo, t);
+                bool barras = true;
+                int found = t.find("//");
+                if (found != std::string::npos) {
+                    barras = false;
+                    std::vector<GLint> vert_normal;
+                    GLint valor_inteiro;
+                    int valor = 0;
+                    int numero = 10;
+                    for (size_t i = 0; i < t.size(); ++i) {
+                        char ch = t[i];
+                        if (ch >= '0' && ch <= '9') {
+                            valor = valor * numero + (ch - '0');
+                            if (i == t.size() - 1) {
+                                valor_inteiro = valor - 1;
+                                vert_normal.push_back(valor_inteiro);
+                                valor = 0;
+                                face.push_back(vert_normal);
+                                vert_normal.clear();
+                            }
+                        } else if (ch == '/') {
+                            valor_inteiro = valor - 1;
+                            vert_normal.push_back(valor_inteiro);
+                            i++;
+                            vert_normal.push_back(-1);
+                            valor = 0;
+                        } else {
+                            valor_inteiro = valor - 1;
+                            vert_normal.push_back(valor_inteiro);
+                            valor = 0;
+                            face.push_back(vert_normal);
+                            vert_normal.clear();
+                        }
+                    }
+                    faces.push_back(face);
+                } else if ((found = t.find("/")) != std::string::npos) {
+                    std::vector<GLint> vert_textura;
+                    GLint valor_inteiro;
+                    int valor = 0;
+                    int numero = 10;
+                    for (size_t i = 0; i < t.size(); ++i) {
+                        char ch = t[i];
+                        if (ch >= '0' && ch <= '9') {
+                            valor = valor * numero + (ch - '0');
+                            if (i == t.size() - 1) {
+                                valor_inteiro = valor - 1;
+                                vert_textura.push_back(valor_inteiro);
+                                vert_textura.push_back(-1);
+                                valor = 0;
+                                face.push_back(vert_textura);
+                                vert_textura.clear();
+                            }
+                        } else if (ch == '/') {
+                            valor_inteiro = valor - 1;
+                            vert_textura.push_back(valor_inteiro);
+                            valor = 0;
+                        } else {
+                            valor_inteiro = valor - 1;
+                            vert_textura.push_back(valor_inteiro);
+                            vert_textura.push_back(-1);
+                            valor = 0;
+                            face.push_back(vert_textura);
+                            vert_textura.clear();
+                        }
+                    }
+                    faces.push_back(face);
+                } else {
+                    std::vector<GLint> vertice_resto;
+                    GLint valor_inteiro;
+                    int valor = 0;
+                    int numero = 10;
+                    for (size_t i = 0; i < t.size(); ++i) {
+                        char ch = t[i];
+                        if (ch >= '0' && ch <= '9') {
+                            valor = valor * numero + (ch - '0');
+                            if (i == t.size() - 1) {
+                                valor_inteiro = valor - 1;
+                                vertice_resto.push_back(valor_inteiro);
+                                vertice_resto.push_back(-1);
+                                vertice_resto.push_back(-1);
+                                valor = 0;
+                                face.push_back(vertice_resto);
+                                vertice_resto.clear();
+                            }
+                        } else {
+                            valor_inteiro = valor - 1;
+                            vertice_resto.push_back(valor_inteiro);
+                            vertice_resto.push_back(-1);
+                            vertice_resto.push_back(-1);
+                            valor = 0;
+                            face.push_back(vertice_resto);
+                            vertice_resto.clear();
+                        }
+                    }
+                    faces.push_back(face);
+                }
+            }
+        }
+        arquivo.get(lido);
     }
-
-    file.close();
     return true;
-}
-
-// Método para renderizar o objeto
-void ObjLoader::draw() const {
-    // Ativar a textura
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, this->texture);
-
-    for (const auto& face : faces) {
-        glBegin(GL_POLYGON);
-        glColor3f(1.0f, 1.0f, 1.0f);
-
-        for (const auto& vertexIndex : face) {
-            // Aplica a normal, se disponível
-            if (vertexIndex.size() > 2 && vertexIndex[2] >= 0) {
-                glNormal3fv(&normais[vertexIndex[2]][0]);
-            }
-            // Aplica a coordenada de textura, se disponível
-            if (vertexIndex.size() > 1 && vertexIndex[1] >= 0) {
-                glTexCoord2fv(&texturas[vertexIndex[1]][0]);
-            }
-            // Renderiza o vértice
-            glVertex3fv(&vertices[vertexIndex[0]][0]);
-        }
-        glEnd();
-    }
-    glDisable(GL_TEXTURE_2D); // Desativa a textura após renderizar
-}
-
-
-// Método auxiliar para processar linhas do arquivo
-void ObjLoader::processLine(const std::string& line) {
-    std::istringstream iss(line);
-    std::string prefix;
-
-    if (line.empty() || line[0] == '#') {
-        return; // Ignora comentários e linhas vazias
-    }
-
-    iss >> prefix;
-    if (prefix == "v") { // Vértices
-        std::vector<GLfloat> vertex(3);
-        iss >> vertex[0] >> vertex[1] >> vertex[2];
-        vertices.push_back(vertex);
-    } else if (prefix == "vn") { // Normais
-        std::vector<GLfloat> normal(3);
-        iss >> normal[0] >> normal[1] >> normal[2];
-        normais.push_back(normal);
-    } else if (prefix == "vt") { // Texturas
-        std::vector<GLfloat> texture(2);
-        iss >> texture[0] >> texture[1];
-        texturas.push_back(texture);
-    } else if (prefix == "f") { // Faces
-        std::vector<std::vector<GLint>> face;
-        std::string vertexData;
-        while (iss >> vertexData) {
-            std::istringstream vertexStream(vertexData);
-            std::string index;
-            std::vector<GLint> indices;
-
-            while (std::getline(vertexStream, index, '/')) {
-                indices.push_back(std::stoi(index) - 1); // Ajuste de índice
-            }
-
-            face.push_back(indices);
-        }
-        faces.push_back(face);
-    }
-}
-
-void ObjLoader::setTexture(GLuint texture){
-    this->texture = texture;
 }
