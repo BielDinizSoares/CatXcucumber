@@ -24,6 +24,28 @@ const float VELOCIDADE_QUEDA = 0.5f;
 const float ALTURA_SPAWN = 30.0f;
 const float AREA_SPAWN = 200.0f;
 
+float anguloAlvo = 90.0f;
+
+// --- Variáveis da Câmera ---
+bool cameraFixa = false;
+vec3 cameraPos;
+vec3 cameraPosFixa(0,80,0);
+vec3 lookAtFixa(0,0,0);
+float camDist = 20.0f;
+float yaw = 90.0f;
+float pitch = 20.0f;
+
+// --- Variáveis do Mouse e Teclado ---
+int lastMouseX = 400;
+int lastMouseY = 300;
+bool firstMouse = true;
+bool teclas[256] = {false};
+bool fullscreen = false;
+int windowWidth = 800;
+int windowHeight = 600;
+int windowPosX = 100;
+int windowPosY = 100;
+
 void spawnPepino() {
     if (numPepinos >= MAX_PEPINOS) return;
 
@@ -42,27 +64,6 @@ void spawnPepino() {
     pepinos[numPepinos] = novoPepino;
     numPepinos++;
 }
-
-
-float anguloAlvo = 90.0f;
-
-// --- Variáveis da Câmera ---
-vec3 cameraPos;
-float camDist = 20.0f;
-float yaw = 90.0f;
-float pitch = 20.0f;
-
-// --- Variáveis do Mouse e Teclado ---
-int lastMouseX = 400;
-int lastMouseY = 300;
-bool firstMouse = true;
-bool teclas[256] = {false};
-bool fullscreen = false;
-int windowWidth = 800;
-int windowHeight = 600;
-int windowPosX = 100;
-int windowPosY = 100;
-
 void desenharChao() {
     glPushMatrix();
     glColor3f(0.5f, 0.5f, 0.5f);
@@ -75,7 +76,7 @@ void desenharChao() {
     }
     glEnd();
     glPopMatrix();
-    glColor3f(1.0f, 1.0f, 1.0f);
+    glColor3f(1.0f, 1.0f, 1.0f); // Corrigido para três argumentos
 }
 
 void mouseMotion(int x, int y) {
@@ -104,9 +105,7 @@ void mouseMotion(int x, int y) {
 void tecladoApertado(unsigned char key, int x, int y) {
     if(key < 256) teclas[key] = true;
 
-    // ESC para sair do programa
     if (key == 27) { // 27 = ESC
-        // Limpeza de memória antes de sair
         delete gato;
         for (int i = 0; i < numPepinos; i++) {
             delete pepinos[i];
@@ -114,7 +113,7 @@ void tecladoApertado(unsigned char key, int x, int y) {
         exit(0);
     }
 
-    // F para alternar tela cheia
+    //alternar tela cheia
     if (key == 'f' || key == 'F') {
         fullscreen = !fullscreen;
 
@@ -132,67 +131,87 @@ void tecladoApertado(unsigned char key, int x, int y) {
             glutPositionWindow(windowPosX, windowPosY);
         }
     }
+
+    //alternar câmera
+    if (key == 'c') {
+        cameraFixa = !cameraFixa;
+        glutPostRedisplay();
+    }
 }
 
 void tecladoSolto(unsigned char key, int x, int y) {
     if(key < 256) teclas[key] = false;
 }
 
-// LÓGICA DO JOGO: Agora recebe um (int value) porque é um Timer
 void gameLoop(int value) {
-    float step = 0.15f;          // Velocidade de caminhada
-    float velocidadeGiro = 2.0f; // Quantos graus ele gira por frame.
+    float step = 0.15f;
+    float velocidadeGiro = 2.0f;
     float compensacaoModelo = 90.0f;
 
-    // 1. ONDE ESTAMOS E PARA ONDE A CÂMERA OLHA?
     vec3 posGato(gato->x, gato->y, gato->z);
-    vec3 forward = (posGato - cameraPos).normalize();
-    forward.y = 0.0f; // Zera o Y para ele não voar
-    forward = forward.normalize();
 
-    // 2. QUAL É A "DIREITA" DA TELA?
-    vec3 up(0.0f, 1.0f, 0.0f);
-    vec3 right = forward.cross(up).normalize();
+    if (cameraFixa) {
+        float radRot = toRadians(gato->rotation);
 
-    // 3. SE APERTAR TECLA, ANDA E DEFINE PARA ONDE DEVE OLHAR
-    if (teclas['w']) {
-        posGato = posGato + (forward * step);
-        anguloAlvo = toDegrees(atan2(forward.x, forward.z)) + compensacaoModelo;
-    }
-    if (teclas['s']) {
-        posGato = posGato - (forward * step);
-        anguloAlvo = toDegrees(atan2(-forward.x, -forward.z)) + compensacaoModelo;
-    }
-    if (teclas['a']) {
-        posGato = posGato - (right * step);
-        anguloAlvo = toDegrees(atan2(-right.x, -right.z)) + compensacaoModelo;
-    }
-    if (teclas['d']) {
-        posGato = posGato + (right * step);
-        anguloAlvo = toDegrees(atan2(right.x, right.z)) + compensacaoModelo;
-    }
-
-    // Atualiza a posição oficial do gato
-    gato->x = posGato.x;
-    gato->z = posGato.z;
-
-    // 4. A MÁGICA DA ROTAÇÃO LENTA (Velocidade Constante)
-    float diff = anguloAlvo - gato->rotation;
-
-    // Garante que a matemática não faça o gato dar uma volta completa à toa
-    while (diff < -180.0f) diff += 360.0f;
-    while (diff > 180.0f) diff -= 360.0f;
-
-    // Se o gato ainda não chegou no ângulo alvo, gira devagar
-    if (abs(diff) > velocidadeGiro) {
-        if (diff > 0) {
-            gato->rotation += velocidadeGiro; // Vira aos poucos pra um lado
-        } else {
-            gato->rotation -= velocidadeGiro; // Vira aos poucos pro outro
-        }
+        vec3 frente(-cos(radRot), 0.0f, sin(radRot));
+        if (teclas['w']) posGato = posGato + (frente * step);
+        if (teclas['s']) posGato = posGato - (frente * step);
+        // A/D apenas rotacionam, não existe movimento lateral
+        if (teclas['a']) gato->rotation += velocidadeGiro;
+        if (teclas['d']) gato->rotation -= velocidadeGiro;
+        // Atualiza a posição oficial do gato
+        gato->x = posGato.x;
+        gato->z = posGato.z;
     } else {
-        // Se a diferença for minúscula, crava no alvo pra ele não ficar tremendo
-        gato->rotation = anguloAlvo;
+        // 1. ONDE ESTAMOS E PARA ONDE A CÂMERA OLHA?
+        vec3 forward = (posGato - cameraPos).normalize();
+        forward.y = 0.0f; // Zera o Y para ele não voar
+        forward = forward.normalize();
+
+        // 2. QUAL É A "DIREITA" DA TELA?
+        vec3 up(0.0f, 1.0f, 0.0f);
+        vec3 right = forward.cross(up).normalize();
+
+        // 3. SE APERTAR TECLA, ANDA E DEFINE PARA ONDE DEVE OLHAR
+        if (teclas['w']) {
+            posGato = posGato + (forward * step);
+            anguloAlvo = toDegrees(atan2(forward.x, forward.z)) + compensacaoModelo;
+        }
+        if (teclas['s']) {
+            posGato = posGato - (forward * step);
+            anguloAlvo = toDegrees(atan2(-forward.x, -forward.z)) + compensacaoModelo;
+        }
+        if (teclas['a']) {
+            posGato = posGato - (right * step);
+            anguloAlvo = toDegrees(atan2(-right.x, -right.z)) + compensacaoModelo;
+        }
+        if (teclas['d']) {
+            posGato = posGato + (right * step);
+            anguloAlvo = toDegrees(atan2(right.x, right.z)) + compensacaoModelo;
+        }
+
+        // Atualiza a posição oficial do gato
+        gato->x = posGato.x;
+        gato->z = posGato.z;
+
+        // 4. A MÁGICA DA ROTAÇÃO LENTA (Velocidade Constante)
+        float diff = anguloAlvo - gato->rotation;
+
+        // Garante que a matemática não faça o gato dar uma volta completa à toa
+        while (diff < -180.0f) diff += 360.0f;
+        while (diff > 180.0f) diff -= 360.0f;
+
+        // Se o gato ainda não chegou no ângulo alvo, gira devagar
+        if (abs(diff) > velocidadeGiro) {
+            if (diff > 0) {
+                gato->rotation += velocidadeGiro; // Vira aos poucos pra um lado
+            } else {
+                gato->rotation -= velocidadeGiro; // Vira aos poucos pro outro
+            }
+        } else {
+            // Se a diferença for minúscula, crava no alvo pra ele não ficar tremendo
+            gato->rotation = anguloAlvo;
+        }
     }
 
     // SISTEMA DE PEPINOS
@@ -225,24 +244,31 @@ void gameLoop(int value) {
     glutTimerFunc(16, gameLoop, 0);
 }
 
+void setCamera() {
+    if (cameraFixa) {
+        // Vetor up para visão de cima deve ser (0,0,1)
+        gluLookAt(cameraPosFixa.x, cameraPosFixa.y, cameraPosFixa.z,
+                  lookAtFixa.x, lookAtFixa.y, lookAtFixa.z,
+                  0, 0, 1);
+    } else {
+        float radYaw = toRadians(yaw);
+        float radPitch = toRadians(pitch);
+        cameraPos.x = gato->x + camDist * cos(radPitch) * sin(radYaw);
+        cameraPos.y = gato->y + camDist * sin(radPitch);
+        cameraPos.z = gato->z + camDist * cos(radPitch) * cos(radYaw);
+        gluLookAt(
+            cameraPos.x, cameraPos.y, cameraPos.z,
+            gato->x, gato->y + 3.0f, gato->z,
+            0.0f, 1.0f, 0.0f
+        );
+    }
+}
+
 void display() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-
-    float radYaw = toRadians(yaw);
-    float radPitch = toRadians(pitch);
-
-    cameraPos.x = gato->x + camDist * cos(radPitch) * sin(radYaw);
-    cameraPos.y = gato->y + camDist * sin(radPitch);
-    cameraPos.z = gato->z + camDist * cos(radPitch) * cos(radYaw);
-
-    gluLookAt(
-        cameraPos.x, cameraPos.y, cameraPos.z,
-        gato->x, gato->y + 3.0f, gato->z,
-        0.0f, 1.0f, 0.0f
-    );
-
+    setCamera();
     desenharChao();
     gato->draw();
 
@@ -267,8 +293,9 @@ void init() {
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
     gato = new GameObject("/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/OBJS/cat.obj", 0.0f, 0.0f, 0.0f, 0.01f);
-
-    // Inicializa o gerador de números aleatórios
+    // Ajuste aqui o valor para o gato nascer de frente visualmente:
+    // Teste 0.0f, 90.0f, -90.0f, 180.0f até alinhar com o "frente" do modelo
+    gato->rotation = 90.0f;
     srand(time(NULL));
 }
 
