@@ -15,6 +15,7 @@ add_executable(Trabalho_comp_grafica main.cpp
         GameObject.h
         vec3.cpp
         vec3.h
+        stb_image.h
 )
 
 

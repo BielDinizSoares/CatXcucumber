@@ -6,6 +6,8 @@
 #define TRABALHO_COMP_GRAFICA_GAMEOBJECT_H
 #include "ObjLoader.h"
 #include "cmath"
+#include <GL/gl.h>
+#include <string>
 
 class GameObject {
 public:
@@ -14,11 +16,13 @@ public:
     float escala;
     float rotation;
     float rotationX;
+    GLuint textureID;
+    std::string objPath;
+    std::string texturePath;
 
-    GameObject(const char* path, float x_inicial, float y_inicial, float z_inicial, float s );
-
+    GameObject(const std::string& objPath, float x_inicial, float y_inicial, float z_inicial, float s, const std::string& texturePath = "");
     void draw();
-
+    void loadTexture();
     void mover(float step);
 };
 

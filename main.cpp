@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
+#include "stb_image.h"
 
 // Funções auxiliares para graus/radianos
 inline float toRadians(float deg) { return deg * (3.14159265f / 180.0f); }
@@ -26,16 +27,16 @@ const float AREA_SPAWN = 200.0f;
 
 float anguloAlvo = 90.0f;
 
-// --- Variáveis da Câmera ---
+//Câmera
 bool cameraFixa = false;
 vec3 cameraPos;
-vec3 cameraPosFixa(0,80,0);
+vec3 cameraPosFixa(0,99,0);
 vec3 lookAtFixa(0,0,0);
 float camDist = 20.0f;
 float yaw = 90.0f;
 float pitch = 20.0f;
 
-// --- Variáveis do Mouse e Teclado ---
+//Mouse e Teclado
 int lastMouseX = 400;
 int lastMouseY = 300;
 bool firstMouse = true;
@@ -46,6 +47,8 @@ int windowHeight = 600;
 int windowPosX = 100;
 int windowPosY = 100;
 
+GLuint pepinoTex = 0;
+
 void spawnPepino() {
     if (numPepinos >= MAX_PEPINOS) return;
 
@@ -55,28 +58,42 @@ void spawnPepino() {
 
     GameObject* novoPepino = new GameObject(
         "/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/OBJS/Pickle.obj",
-        x, ALTURA_SPAWN, z, 20.0f
+        x, ALTURA_SPAWN, z, 30.0f
     );
 
-    // Coloca o pepino na vertical (90 graus no eixo X)
+    // Coloca o pepino na vertical
     novoPepino->rotationX = 90.0f;
+    novoPepino->textureID = pepinoTex; // Compartilha a textura
 
     pepinos[numPepinos] = novoPepino;
     numPepinos++;
 }
+// Desenhar chão com textura
 void desenharChao() {
-    glPushMatrix();
-    glColor3f(0.5f, 0.5f, 0.5f);
-    glBegin(GL_LINES);
-    for(float i = -100; i <= 100; i += 5) {
-        glVertex3f(i, 0, -100);
-        glVertex3f(i, 0, 100);
-        glVertex3f(-100, 0, i);
-        glVertex3f(100, 0, i);
+    static GLuint chaoTex = 0;
+    if (chaoTex == 0) {
+        int w, h, c;
+        unsigned char* data = stbi_load("/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/texture/grama.jpg", &w, &h, &c, 0);
+        glGenTextures(1, &chaoTex);
+        glBindTexture(GL_TEXTURE_2D, chaoTex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        GLenum format = (c == 4) ? GL_RGBA : GL_RGB;
+        glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, format, GL_UNSIGNED_BYTE, data);
+        stbi_image_free(data);
     }
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, chaoTex);
+    glPushMatrix();
+    glBegin(GL_QUADS);
+    float size = 100.0f;
+    glTexCoord2f(0,0); glVertex3f(-size, 0, -size);
+    glTexCoord2f(1,0); glVertex3f(size, 0, -size);
+    glTexCoord2f(1,1); glVertex3f(size, 0, size);
+    glTexCoord2f(0,1); glVertex3f(-size, 0, size);
     glEnd();
     glPopMatrix();
-    glColor3f(1.0f, 1.0f, 1.0f); // Corrigido para três argumentos
+    glDisable(GL_TEXTURE_2D);
 }
 
 void mouseMotion(int x, int y) {
@@ -118,7 +135,7 @@ void tecladoApertado(unsigned char key, int x, int y) {
         fullscreen = !fullscreen;
 
         if (fullscreen) {
-            // Salva posição e tamanho da janela antes de ir para tela cheia
+
             windowPosX = glutGet(GLUT_WINDOW_X);
             windowPosY = glutGet(GLUT_WINDOW_Y);
             windowWidth = glutGet(GLUT_WINDOW_WIDTH);
@@ -126,7 +143,7 @@ void tecladoApertado(unsigned char key, int x, int y) {
 
             glutFullScreen();
         } else {
-            // Restaura janela normal
+
             glutReshapeWindow(windowWidth, windowHeight);
             glutPositionWindow(windowPosX, windowPosY);
         }
@@ -156,23 +173,21 @@ void gameLoop(int value) {
         vec3 frente(-cos(radRot), 0.0f, sin(radRot));
         if (teclas['w']) posGato = posGato + (frente * step);
         if (teclas['s']) posGato = posGato - (frente * step);
-        // A/D apenas rotacionam, não existe movimento lateral
+
         if (teclas['a']) gato->rotation += velocidadeGiro;
         if (teclas['d']) gato->rotation -= velocidadeGiro;
-        // Atualiza a posição oficial do gato
+
         gato->x = posGato.x;
         gato->z = posGato.z;
     } else {
-        // 1. ONDE ESTAMOS E PARA ONDE A CÂMERA OLHA?
         vec3 forward = (posGato - cameraPos).normalize();
-        forward.y = 0.0f; // Zera o Y para ele não voar
+        forward.y = 0.0f;
         forward = forward.normalize();
 
-        // 2. QUAL É A "DIREITA" DA TELA?
         vec3 up(0.0f, 1.0f, 0.0f);
         vec3 right = forward.cross(up).normalize();
 
-        // 3. SE APERTAR TECLA, ANDA E DEFINE PARA ONDE DEVE OLHAR
+
         if (teclas['w']) {
             posGato = posGato + (forward * step);
             anguloAlvo = toDegrees(atan2(forward.x, forward.z)) + compensacaoModelo;
@@ -190,63 +205,60 @@ void gameLoop(int value) {
             anguloAlvo = toDegrees(atan2(right.x, right.z)) + compensacaoModelo;
         }
 
-        // Atualiza a posição oficial do gato
+
         gato->x = posGato.x;
         gato->z = posGato.z;
 
-        // 4. A MÁGICA DA ROTAÇÃO LENTA (Velocidade Constante)
+
         float diff = anguloAlvo - gato->rotation;
 
-        // Garante que a matemática não faça o gato dar uma volta completa à toa
+
         while (diff < -180.0f) diff += 360.0f;
         while (diff > 180.0f) diff -= 360.0f;
 
-        // Se o gato ainda não chegou no ângulo alvo, gira devagar
         if (abs(diff) > velocidadeGiro) {
             if (diff > 0) {
-                gato->rotation += velocidadeGiro; // Vira aos poucos pra um lado
+                gato->rotation += velocidadeGiro;
             } else {
-                gato->rotation -= velocidadeGiro; // Vira aos poucos pro outro
+                gato->rotation -= velocidadeGiro;
             }
         } else {
-            // Se a diferença for minúscula, crava no alvo pra ele não ficar tremendo
+
             gato->rotation = anguloAlvo;
         }
     }
 
-    // SISTEMA DE PEPINOS
-    // Spawnar novos pepinos
-    tempoUltimoSpawn += 0.016f; // ~16ms por frame (60 FPS)
+    tempoUltimoSpawn += 0.016f;
     if (tempoUltimoSpawn >= INTERVALO_SPAWN) {
         spawnPepino();
         tempoUltimoSpawn = 0.0f;
     }
 
-    // Atualizar pepinos (gravidade) usando array
     for (int i = 0; i < numPepinos; i++) {
+        if (!pepinos[i]) continue;
         pepinos[i]->y -= VELOCIDADE_QUEDA; // Cai no eixo Y
 
-        // Remove pepino se atingir o chão
+        // Remove pepino
         if (pepinos[i]->y <= 0.0f) {
             delete pepinos[i];
-
-            // Move o último pepino para esta posição
-            pepinos[i] = pepinos[numPepinos - 1];
+            if (i != numPepinos - 1) {
+                pepinos[i] = pepinos[numPepinos - 1];
+                pepinos[numPepinos - 1] = nullptr;
+            } else {
+                pepinos[i] = nullptr;
+            }
             numPepinos--;
-            i--; // Verifica este índice novamente
+            i--;
         }
     }
 
     glutPostRedisplay();
 
-    // 5. O LOOP DE 60 FPS
-    // Pede pro OpenGL rodar essa função de novo daqui a 16 milissegundos
     glutTimerFunc(16, gameLoop, 0);
 }
 
 void setCamera() {
     if (cameraFixa) {
-        // Vetor up para visão de cima deve ser (0,0,1)
         gluLookAt(cameraPosFixa.x, cameraPosFixa.y, cameraPosFixa.z,
                   lookAtFixa.x, lookAtFixa.y, lookAtFixa.z,
                   0, 0, 1);
@@ -272,9 +284,9 @@ void display() {
     desenharChao();
     gato->draw();
 
-    // Desenhar todos os pepinos usando array
+    // Desenhar todos os pepinos
     for (int i = 0; i < numPepinos; i++) {
-        pepinos[i]->draw();
+        if (pepinos[i]) pepinos[i]->draw();
     }
 
     glutSwapBuffers();
@@ -292,11 +304,52 @@ void reshape(int w, int h) {
 void init() {
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
-    gato = new GameObject("/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/OBJS/cat.obj", 0.0f, 0.0f, 0.0f, 0.01f);
-    // Ajuste aqui o valor para o gato nascer de frente visualmente:
-    // Teste 0.0f, 90.0f, -90.0f, 180.0f até alinhar com o "frente" do modelo
+
+    // global
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    GLfloat light_pos[] = {0.0f, 200.0f, 0.0f, 1.0f};
+    GLfloat light_ambient[] = {0.3f, 0.3f, 0.3f, 1.0f};
+    GLfloat light_diffuse[] = {0.8f, 0.8f, 0.8f, 1.0f};
+    GLfloat light_specular[] = {1.0f, 1.0f, 1.0f, 1.0f};
+    glLightfv(GL_LIGHT0, GL_POSITION, light_pos);
+    glLightfv(GL_LIGHT0, GL_AMBIENT, light_ambient);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, light_diffuse);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, light_specular);
+
+    // Luz direcional extra para garantir iluminação uniforme
+    glEnable(GL_LIGHT1);
+    GLfloat dir_light_dir[] = {0.0f, -1.0f, 0.0f, 0.0f};
+    GLfloat dir_light_diffuse[] = {0.6f, 0.6f, 0.6f, 1.0f};
+    GLfloat dir_light_specular[] = {0.5f, 0.5f, 0.5f, 1.0f};
+    glLightfv(GL_LIGHT1, GL_POSITION, dir_light_dir);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, dir_light_diffuse);
+    glLightfv(GL_LIGHT1, GL_SPECULAR, dir_light_specular);
+
+    glEnable(GL_COLOR_MATERIAL);
+    glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, light_specular);
+    glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 32.0f);
+
+
+    gato = new GameObject(
+        "/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/OBJS/cat.obj",
+        0.0f, 0.0f, 0.0f, 0.01f,
+        "/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/texture/gato.jpeg"
+    );
     gato->rotation = 90.0f;
     srand(time(NULL));
+
+    // Carrega textura dos pepinos UMA VEZ
+    int w, h, c;
+    unsigned char* data = stbi_load("/home/gabriel/CLionProjects/Trabalho-comp-grafica/assets/texture/pepino.jpg", &w, &h, &c, 0);
+    glGenTextures(1, &pepinoTex);
+    glBindTexture(GL_TEXTURE_2D, pepinoTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    GLenum format = (c == 4) ? GL_RGBA : GL_RGB;
+    glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, format, GL_UNSIGNED_BYTE, data);
+    stbi_image_free(data);
 }
 
 int main(int argc, char** argv) {
@@ -321,7 +374,10 @@ int main(int argc, char** argv) {
     // Limpeza de memória
     delete gato;
     for (int i = 0; i < numPepinos; i++) {
-        delete pepinos[i];
+        if (pepinos[i]) {
+            delete pepinos[i];
+            pepinos[i] = nullptr;
+        }
     }
 
     return 0;
