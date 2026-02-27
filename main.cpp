@@ -317,7 +317,7 @@ void init() {
     glLightfv(GL_LIGHT0, GL_DIFFUSE, light_diffuse);
     glLightfv(GL_LIGHT0, GL_SPECULAR, light_specular);
 
-    // Luz direcional extra para garantir iluminação uniforme
+    // Luz direcional
     glEnable(GL_LIGHT1);
     GLfloat dir_light_dir[] = {0.0f, -1.0f, 0.0f, 0.0f};
     GLfloat dir_light_diffuse[] = {0.6f, 0.6f, 0.6f, 1.0f};
